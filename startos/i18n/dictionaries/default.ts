@@ -7,8 +7,8 @@ const dict = {
   'The hub is running and accepting Reticulum connections on port 4242': 2,
   'The hub is not accepting connections yet. Check the logs if this persists.': 3,
   'Services on This Server': 4,
-  'Not installed: ${names}. Install it, or turn its switch off in Network Connections.': 5,
-  'Connected to ${names}': 6,
+  'No address for ${names}. Check that the services are installed and configured, or turn off their switches in Network Connections.': 5,
+  'Configured connections to ${names}': 6,
   // interfaces.ts
   'Phones and computers can connect to the hub directly by adding a TCP Client Interface with this address': 7,
   // actions/createRoom.ts

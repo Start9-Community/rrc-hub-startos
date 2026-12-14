@@ -6,8 +6,7 @@ submodule bump a patch whose context has changed must fail the build, not apply 
 mismatch ignored.
 
 Each patch here forks the shipped daemon from the upstream commit the submodule names, and every
-rrcd bump has to re-validate it. Both are additive and off unless their config key is set, so
-upstream's own test suite passes unchanged with them applied.
+rrcd bump has to re-validate it.
 
 ## 0001 — record seen users with their full identity hash
 
@@ -41,3 +40,12 @@ behaviour). When `false`, a JOIN naming a room that is not in the registry is re
 `trusted_identities` — so hub operators can still open a room and `/register` it in-band. The
 config is read with `getattr(..., True)` so code paths built on a config object without the key
 (upstream's test fakes) keep the old behaviour.
+
+## 0003 — default registered room founders to the hub
+
+**Retire when:** upstream can reserve founder rights for the hub in a registered room without
+an assigned founder, without changing rooms that already have one.
+
+An entry in `rooms.toml` without a valid founder belongs to the hub, not its first visitor.
+rrcd applies this default when it loads the registry, at startup and on `/reload`. It does
+not write the file on load or change founder assignment in temporary rooms.

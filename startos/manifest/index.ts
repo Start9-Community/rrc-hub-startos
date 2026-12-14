@@ -5,7 +5,7 @@ export const manifest = setupManifest({
   id: 'rrc-hub',
   title: 'RRC Hub: Reticulum Community Channels',
   license: 'MIT',
-  packageRepo: 'https://github.com/The-Cryptosquid/rrc-hub-startos',
+  packageRepo: 'https://github.com/Start9-Community/rrc-hub-startos',
   upstreamRepo: 'https://github.com/kc1awv/rrcd',
   marketingUrl: 'https://rrc.kc1awv.net/',
   donationUrl: null,

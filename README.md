@@ -1,5 +1,5 @@
 <p align="center">
-  <img src=".github/social-preview.png" alt="RRC Hub on StartOS" width="100%">
+  <img src="icon.png" alt="RRC Hub Logo" width="21%">
 </p>
 
 # RRC Hub: Reticulum Community Channels on StartOS
@@ -12,7 +12,7 @@
 A Reticulum Relay Chat (RRC) hub: group chat rooms that people join over the
 [Reticulum](https://reticulum.network/) network from RRC clients such as
 Ratspeak (its Channels feature) and Nomad Network. The package runs
-[rrcd](https://github.com/kc1awv/rrcd), the reference RRC hub daemon, with two
+[rrcd](https://github.com/kc1awv/rrcd), the reference RRC hub daemon, with three
 small patches, and manages it entirely through StartOS actions. It has no web
 interface.
 
@@ -45,7 +45,6 @@ personal computer. The StartOS hub differs from them in four ways:
 - [Health Checks](#health-checks)
 - [Backups and Restore](#backups-and-restore)
 - [Limitations and Differences](#limitations-and-differences)
-- [Package Signing](#package-signing)
 - [Quick Reference for AI Consumers](#quick-reference-for-ai-consumers)
 
 ---
@@ -104,8 +103,9 @@ rrcd itself, so their models keep every key they do not name.
   `no_outside_msgs`) and the `operators`, `voiced` and `bans` identity lists.
   Seeded empty. Written by the room actions and Manage User Permissions, and by
   rrcd when a room operator changes a room from a client (`/register`, `/mode`,
-  `/topic`, `/op`, `/ban`…). Unknown keys rrcd writes (`founder`,
-  `last_used_ts`, `invited`) are kept.
+  `/topic`, `/op`, `/ban`…). When rrcd loads the registry, a room without a
+  valid `founder` belongs to the hub. Existing valid founders are kept, as are
+  unknown keys rrcd writes (`last_used_ts`, `invited`).
 - **`rrcd/seen_users.json`** (JSON, read-only for the package) — written by rrcd
   (patch 0001) each time a client says HELLO: full identity hash → last
   nickname, first and last seen. Capped at the 500 most recent identities. The
@@ -140,8 +140,13 @@ restarts the hub onto the new address.
   to its other connections only if transport is enabled in MeshChat's Reticulum
   configuration; its package sets neither.
 
-If a switch is on and the service is not installed, the hub starts without that
-connection and the Services on This Server health check fails.
+If a switch is on but the service has no bridge address, the hub starts without
+that connection and the Services on This Server health check fails.
+
+The hub announces itself when it starts and then once per announce interval.
+If Nomad Network or MeshChat starts after the hub, clients may not discover
+it through that connection until the next announce. Restart the hub after
+the other service's TCP Server Interface is listening to announce sooner.
 
 ## Network Access and Interfaces
 
@@ -188,7 +193,8 @@ can run while the service is stopped, and then apply on the next start.
   never matches anyone).
 - **Create Room** — registers a room in `rooms.toml`. Names are trimmed and
   lowercased, as rrcd does, and limited to 64 UTF-8 bytes; an existing name is
-  refused. Rooms start with no operators.
+  refused. The hub is the founder of these rooms; joining first grants no
+  operator rights.
 - **Edit Room** — the same settings for an existing room, prefilled. Clearing
   the topic or key removes it.
 - **Delete Room** — removes the room and its permissions from `rooms.toml`.
@@ -205,12 +211,17 @@ can run while the service is stopped, and then apply on the next start.
 
 ## Tasks
 
+One task, which never blocks the service.
+
 - **Create Room** (`important`) — raised whenever `rooms.toml` has no rooms,
   which includes a fresh install. Running Create Room clears it; it returns if
   every room is deleted (from Delete Room or from a client with `/unregister`).
   It does not block the service.
 
 ## Health Checks
+
+One check always, and a second while a local-service switch in Network
+Connections is on.
 
 - **Reticulum TCP Server** (`rrcd` daemon) — passes when something listens on
   port 4242, which happens once rrcd has started Reticulum. Grace period 30 s.
@@ -220,11 +231,10 @@ can run while the service is stopped, and then apply on the next start.
   and the check says nothing about whether outbound servers are reachable.
 - **Services on This Server** (`local-servers`) — present only while a
   local-service switch is on. Evaluated once per start: passes naming the
-  services the hub was given an address for, fails naming any that is switched
-  on but not installed (install it, or turn the switch off). It does not test
-  the connection itself; a stopped Nomad Network or MeshChat, or a MeshChat
-  without a TCP Server Interface on port 4242, shows up only as reconnect
-  attempts in the logs.
+  services the hub has configured addresses for, or fails naming any enabled
+  service without an address. It does not test the connection itself; a
+  stopped service or a MeshChat without a TCP Server Interface on port 4242
+  can still have a configured address. Check the logs for reconnect attempts.
 
 ## Backups and Restore
 
@@ -236,7 +246,9 @@ their own.
 
 ## Limitations and Differences
 
-1. **Two upstream patches** (`patches/README.md` has the detail and retirement
+Where the hub differs from running upstream rrcd yourself.
+
+1. **Three upstream patches** (`patches/README.md` has the detail and retirement
    condition of each):
    - 0001 records every connecting user's full identity hash and nickname in
      `seen_users.json`. Upstream logs only a 12-character prefix, too short to
@@ -245,6 +257,8 @@ their own.
      temporary room by joining an unknown name; with the option off (the
      package default) such joins are refused with "no such room", except from
      hub operators.
+   - 0003 defaults registered rooms without a valid founder to the hub's
+     identity. The rule applies at startup and on `/reload`.
 2. **Rooms are never pruned.** Upstream deletes registered rooms after 30 days
    unused; the package turns that off.
 3. **No message history.** Like upstream, the hub relays live messages only;
@@ -259,9 +273,7 @@ their own.
 6. **No web interface**, no LoRa/RNode, AutoInterface or I2P interfaces: the hub
    reaches the network only over TCP.
 
-## Package Signing
-
-Builds of this package that I publish on the Cryptosquid Registry are signed with my StartOS package signing key (Ed25519). The key, with a signature of it by my Cryptosquid GPG key and instructions to verify it, is at [The-Cryptosquid/The-Cryptosquid](https://github.com/The-Cryptosquid/The-Cryptosquid#startos-package-signing-key).
+---
 
 ## Quick Reference for AI Consumers
 

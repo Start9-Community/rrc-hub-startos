@@ -13,7 +13,7 @@ export const dependencies = sdk.Dependencies.of()
       ),
       metadata: {
         title: 'Nomad Network',
-        icon: 'https://raw.githubusercontent.com/The-Cryptosquid/nomadnet-startos/24a7f59c4812824154fcb26bc2cf84dbd80f1b08/icon.png',
+        icon: 'https://raw.githubusercontent.com/Start9-Community/nomadnet-startos/24a7f59c4812824154fcb26bc2cf84dbd80f1b08/icon.png',
       },
       // The first release, which already serves Reticulum on host 'rns'.
       versionRange: '>=1.5.0:0',
