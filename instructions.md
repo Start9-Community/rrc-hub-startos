@@ -31,6 +31,9 @@ history; each person's app keeps their own.
 
    Skip this if everyone will connect to the hub directly (see below).
 
+   If you start Nomad Network or MeshChat after the hub, restart the hub so
+   people can find it through them right away.
+
 3. Run **Hub Info** and share the **Hub Address** (copy it or show the QR
    code). In Ratspeak, people add it under **Channels**.
 4. Connect from your own app once, then run **Manage User Permissions**, pick

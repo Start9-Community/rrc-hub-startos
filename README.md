@@ -1,5 +1,5 @@
 <p align="center">
-  <img src=".github/social-preview.png" alt="RRC Hub on StartOS" width="100%">
+  <img src="icon.png" alt="RRC Hub Logo" width="21%">
 </p>
 
 # RRC Hub: Reticulum Community Channels on StartOS
@@ -45,7 +45,6 @@ personal computer. The StartOS hub differs from them in four ways:
 - [Health Checks](#health-checks)
 - [Backups and Restore](#backups-and-restore)
 - [Limitations and Differences](#limitations-and-differences)
-- [Package Signing](#package-signing)
 - [Quick Reference for AI Consumers](#quick-reference-for-ai-consumers)
 
 ---
@@ -67,7 +66,10 @@ rrcd with pip on a Python slim base.
 `rrc-hub-prepare` (`assets/rrc-hub-prepare.py`) runs before every start. It
 creates the hub's Reticulum identity if it is missing, because rrcd exits after
 creating any missing file, and writes the hub address derived from it to
-`/data/rrcd/hub_address`. rrcd is then started with `--config`, `--identity` and
+`/data/rrcd/hub_address`. It also records the hub's own identity as the
+`founder` of every room in `rooms.toml` that has none: rrcd otherwise makes
+the first person to join a founderless room its founder, with operator rights
+and `/unregister`. rrcd is then started with `--config`, `--identity` and
 `--room-registry` pointing into `/data/rrcd/`: rrcd checks the identity and room
 registry at its command-line paths before it reads the config, so all three are
 passed explicitly.
@@ -104,8 +106,9 @@ rrcd itself, so their models keep every key they do not name.
   `no_outside_msgs`) and the `operators`, `voiced` and `bans` identity lists.
   Seeded empty. Written by the room actions and Manage User Permissions, and by
   rrcd when a room operator changes a room from a client (`/register`, `/mode`,
-  `/topic`, `/op`, `/ban`…). Unknown keys rrcd writes (`founder`,
-  `last_used_ts`, `invited`) are kept.
+  `/topic`, `/op`, `/ban`…), and by `rrc-hub-prepare`, which sets `founder`
+  to the hub's identity on every start for any room without one. Unknown keys
+  rrcd writes (`last_used_ts`, `invited`) are kept.
 - **`rrcd/seen_users.json`** (JSON, read-only for the package) — written by rrcd
   (patch 0001) each time a client says HELLO: full identity hash → last
   nickname, first and last seen. Capped at the 500 most recent identities. The
@@ -142,6 +145,10 @@ restarts the hub onto the new address.
 
 If a switch is on and the service is not installed, the hub starts without that
 connection and the Services on This Server health check fails.
+
+The hub announces itself when it starts and then once per announce interval.
+If Nomad Network or MeshChat starts after the hub, clients reach the hub
+through it only after the next announce; restarting the hub announces at once.
 
 ## Network Access and Interfaces
 
@@ -188,7 +195,8 @@ can run while the service is stopped, and then apply on the next start.
   never matches anyone).
 - **Create Room** — registers a room in `rooms.toml`. Names are trimmed and
   lowercased, as rrcd does, and limited to 64 UTF-8 bytes; an existing name is
-  refused. Rooms start with no operators.
+  refused. Rooms start with no operators, and the hub itself is their
+  founder, so nobody gains operator rights by joining first.
 - **Edit Room** — the same settings for an existing room, prefilled. Clearing
   the topic or key removes it.
 - **Delete Room** — removes the room and its permissions from `rooms.toml`.
@@ -205,12 +213,17 @@ can run while the service is stopped, and then apply on the next start.
 
 ## Tasks
 
+One task, which never blocks the service.
+
 - **Create Room** (`important`) — raised whenever `rooms.toml` has no rooms,
   which includes a fresh install. Running Create Room clears it; it returns if
   every room is deleted (from Delete Room or from a client with `/unregister`).
   It does not block the service.
 
 ## Health Checks
+
+One check always, and a second while a local-service switch in Network
+Connections is on.
 
 - **Reticulum TCP Server** (`rrcd` daemon) — passes when something listens on
   port 4242, which happens once rrcd has started Reticulum. Grace period 30 s.
@@ -236,6 +249,8 @@ their own.
 
 ## Limitations and Differences
 
+Where the hub differs from running upstream rrcd yourself.
+
 1. **Two upstream patches** (`patches/README.md` has the detail and retirement
    condition of each):
    - 0001 records every connecting user's full identity hash and nickname in
@@ -259,9 +274,7 @@ their own.
 6. **No web interface**, no LoRa/RNode, AutoInterface or I2P interfaces: the hub
    reaches the network only over TCP.
 
-## Package Signing
-
-Builds of this package that I publish on the Cryptosquid Registry are signed with my StartOS package signing key (Ed25519). The key, with a signature of it by my Cryptosquid GPG key and instructions to verify it, is at [The-Cryptosquid/The-Cryptosquid](https://github.com/The-Cryptosquid/The-Cryptosquid#startos-package-signing-key).
+---
 
 ## Quick Reference for AI Consumers
 
