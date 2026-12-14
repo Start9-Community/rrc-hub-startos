@@ -12,7 +12,7 @@
 A Reticulum Relay Chat (RRC) hub: group chat rooms that people join over the
 [Reticulum](https://reticulum.network/) network from RRC clients such as
 Ratspeak (its Channels feature) and Nomad Network. The package runs
-[rrcd](https://github.com/kc1awv/rrcd), the reference RRC hub daemon, with two
+[rrcd](https://github.com/kc1awv/rrcd), the reference RRC hub daemon, with three
 small patches, and manages it entirely through StartOS actions. It has no web
 interface.
 
@@ -66,10 +66,7 @@ rrcd with pip on a Python slim base.
 `rrc-hub-prepare` (`assets/rrc-hub-prepare.py`) runs before every start. It
 creates the hub's Reticulum identity if it is missing, because rrcd exits after
 creating any missing file, and writes the hub address derived from it to
-`/data/rrcd/hub_address`. It also records the hub's own identity as the
-`founder` of every room in `rooms.toml` that has none: rrcd otherwise makes
-the first person to join a founderless room its founder, with operator rights
-and `/unregister`. rrcd is then started with `--config`, `--identity` and
+`/data/rrcd/hub_address`. rrcd is then started with `--config`, `--identity` and
 `--room-registry` pointing into `/data/rrcd/`: rrcd checks the identity and room
 registry at its command-line paths before it reads the config, so all three are
 passed explicitly.
@@ -106,9 +103,9 @@ rrcd itself, so their models keep every key they do not name.
   `no_outside_msgs`) and the `operators`, `voiced` and `bans` identity lists.
   Seeded empty. Written by the room actions and Manage User Permissions, and by
   rrcd when a room operator changes a room from a client (`/register`, `/mode`,
-  `/topic`, `/op`, `/ban`…), and by `rrc-hub-prepare`, which sets `founder`
-  to the hub's identity on every start for any room without one. Unknown keys
-  rrcd writes (`last_used_ts`, `invited`) are kept.
+  `/topic`, `/op`, `/ban`…). When rrcd loads the registry, a room without a
+  valid `founder` belongs to the hub. Existing valid founders are kept, as are
+  unknown keys rrcd writes (`last_used_ts`, `invited`).
 - **`rrcd/seen_users.json`** (JSON, read-only for the package) — written by rrcd
   (patch 0001) each time a client says HELLO: full identity hash → last
   nickname, first and last seen. Capped at the 500 most recent identities. The
@@ -143,12 +140,13 @@ restarts the hub onto the new address.
   to its other connections only if transport is enabled in MeshChat's Reticulum
   configuration; its package sets neither.
 
-If a switch is on and the service is not installed, the hub starts without that
-connection and the Services on This Server health check fails.
+If a switch is on but the service has no bridge address, the hub starts without
+that connection and the Services on This Server health check fails.
 
 The hub announces itself when it starts and then once per announce interval.
-If Nomad Network or MeshChat starts after the hub, clients reach the hub
-through it only after the next announce; restarting the hub announces at once.
+If Nomad Network or MeshChat starts after the hub, clients may not discover
+it through that connection until the next announce. Restart the hub after
+the other service's TCP Server Interface is listening to announce sooner.
 
 ## Network Access and Interfaces
 
@@ -195,8 +193,8 @@ can run while the service is stopped, and then apply on the next start.
   never matches anyone).
 - **Create Room** — registers a room in `rooms.toml`. Names are trimmed and
   lowercased, as rrcd does, and limited to 64 UTF-8 bytes; an existing name is
-  refused. Rooms start with no operators, and the hub itself is their
-  founder, so nobody gains operator rights by joining first.
+  refused. The hub is the founder of these rooms; joining first grants no
+  operator rights.
 - **Edit Room** — the same settings for an existing room, prefilled. Clearing
   the topic or key removes it.
 - **Delete Room** — removes the room and its permissions from `rooms.toml`.
@@ -233,11 +231,10 @@ Connections is on.
   and the check says nothing about whether outbound servers are reachable.
 - **Services on This Server** (`local-servers`) — present only while a
   local-service switch is on. Evaluated once per start: passes naming the
-  services the hub was given an address for, fails naming any that is switched
-  on but not installed (install it, or turn the switch off). It does not test
-  the connection itself; a stopped Nomad Network or MeshChat, or a MeshChat
-  without a TCP Server Interface on port 4242, shows up only as reconnect
-  attempts in the logs.
+  services the hub has configured addresses for, or fails naming any enabled
+  service without an address. It does not test the connection itself; a
+  stopped service or a MeshChat without a TCP Server Interface on port 4242
+  can still have a configured address. Check the logs for reconnect attempts.
 
 ## Backups and Restore
 
@@ -251,7 +248,7 @@ their own.
 
 Where the hub differs from running upstream rrcd yourself.
 
-1. **Two upstream patches** (`patches/README.md` has the detail and retirement
+1. **Three upstream patches** (`patches/README.md` has the detail and retirement
    condition of each):
    - 0001 records every connecting user's full identity hash and nickname in
      `seen_users.json`. Upstream logs only a 12-character prefix, too short to
@@ -260,6 +257,8 @@ Where the hub differs from running upstream rrcd yourself.
      temporary room by joining an unknown name; with the option off (the
      package default) such joins are refused with "no such room", except from
      hub operators.
+   - 0003 defaults registered rooms without a valid founder to the hub's
+     identity. The rule applies at startup and on `/reload`.
 2. **Rooms are never pruned.** Upstream deletes registered rooms after 30 days
    unused; the package turns that off.
 3. **No message history.** Like upstream, the hub relays live messages only;

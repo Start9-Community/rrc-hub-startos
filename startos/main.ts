@@ -21,7 +21,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
   const connections: Connection[] =
     (await storeJson.read((s) => s.connections).const(effects)) ?? []
 
-  const connected: string[] = []
+  const configured: string[] = []
   const missing: string[] = []
   for (const id of Object.keys(localServers) as LocalServer[]) {
     const enabled = await storeJson.read((s) => s[id]).const(effects)
@@ -36,7 +36,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
       .const()
     if (address) {
       connections.push({ name: server.name, ...splitAddress(address) })
-      connected.push(server.name)
+      configured.push(server.name)
     } else {
       missing.push(server.name)
     }
@@ -88,7 +88,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
       requires: ['prepare'],
     })
 
-  if (!connected.length && !missing.length) return daemons
+  if (!configured.length && !missing.length) return daemons
 
   // What the switches resolved to is fixed until main runs again, so report
   // it once.
@@ -102,14 +102,14 @@ export const main = sdk.setupMain(async ({ effects }) => {
           ? {
               result: 'failure',
               message: i18n(
-                'Not installed: ${names}. Install it, or turn its switch off in Network Connections.',
+                'No address for ${names}. Check that the services are installed and configured, or turn off their switches in Network Connections.',
                 { names: missing.join(', ') },
               ),
             }
           : {
               result: 'success',
-              message: i18n('Connected to ${names}', {
-                names: connected.join(', '),
+              message: i18n('Configured connections to ${names}', {
+                names: configured.join(', '),
               }),
             },
     },

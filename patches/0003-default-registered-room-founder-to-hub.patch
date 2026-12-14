@@ -1,0 +1,54 @@
+diff --git a/rrcd/rooms.py b/rrcd/rooms.py
+index 7ea212b..f3c108b 100644
+--- a/rrcd/rooms.py
++++ b/rrcd/rooms.py
+@@ -324,6 +324,13 @@ class RoomManager:
+                 except Exception:
+                     founder = None
+ 
++            # Registered rooms without a valid founder belong to the hub.
++            identity = self.hub.identity
++            if identity is not None and (
++                not isinstance(founder, bytes) or len(founder) != len(identity.hash)
++            ):
++                founder = identity.hash
++
+             topic = room_data.get("topic")
+             if not isinstance(topic, str):
+                 topic = None
+diff --git a/tests/test_room_registry.py b/tests/test_room_registry.py
+new file mode 100644
+index 0000000..9cc3875
+--- /dev/null
++++ b/tests/test_room_registry.py
+@@ -0,0 +1,30 @@
++from pathlib import Path
++
++import RNS
++
++from rrcd.config import HubRuntimeConfig
++from rrcd.service import HubService
++
++
++def test_registered_rooms_keep_valid_founders_and_default_to_hub(tmp_path: Path) -> None:
++    existing_founder = RNS.Identity().hash
++    identity = RNS.Identity()
++    path = tmp_path / "rooms.toml"
++    contents = (
++        "[rooms.managed]\n\n"
++        f'[rooms.claimed]\nfounder = "{existing_founder.hex()}"\n\n'
++        '[rooms.invalid]\nfounder = "1234"\n'
++    )
++    path.write_text(contents, encoding="utf-8")
++
++    hub = HubService(HubRuntimeConfig(room_registry_path=str(path)))
++    hub.identity = identity
++    hub._load_registered_rooms_from_registry()
++
++    rooms = hub.room_manager
++    for room in ("managed", "invalid"):
++        assert rooms.is_room_op(room, identity.hash)
++        assert not rooms.is_room_op(room, existing_founder)
++    assert rooms.is_room_op("claimed", existing_founder)
++    assert not rooms.is_room_op("claimed", identity.hash)
++    assert path.read_text(encoding="utf-8") == contents

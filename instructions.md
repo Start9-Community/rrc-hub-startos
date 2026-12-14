@@ -3,7 +3,7 @@
 ## Documentation
 
 - [rrcd README](https://github.com/kc1awv/rrcd/blob/main/README.md) — the hub daemon this service runs: room modes and the chat commands operators can use.
-- [RRC specification](https://rrc.kc1awv.net/*) — the Reticulum Relay Chat protocol that clients and hubs speak.
+- [RRC hub specification](https://github.com/kc1awv/rrcd/blob/main/EX1-RRCD.md) — how Reticulum Relay Chat hubs work.
 
 ## What you get on StartOS
 
@@ -31,8 +31,8 @@ history; each person's app keeps their own.
 
    Skip this if everyone will connect to the hub directly (see below).
 
-   If you start Nomad Network or MeshChat after the hub, restart the hub so
-   people can find it through them right away.
+   If you start Nomad Network or MeshChat after the hub and people can't find
+   it, restart the hub once the other service is accepting Reticulum connections.
 
 3. Run **Hub Info** and share the **Hub Address** (copy it or show the QR
    code). In Ratspeak, people add it under **Channels**.
