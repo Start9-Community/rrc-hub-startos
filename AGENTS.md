@@ -6,6 +6,8 @@ Develop it inside a StartOS packaging workspace created by `start-cli s9pk init-
 which provides the packaging guide and agent context one level up. If you're reading this in a
 bare clone with no workspace, the full guide is at <https://docs.start9.com/packaging>.
 
+## This repo
+
 - Never read `rrcd.toml` or `rooms.toml` with `.const()` in `main.ts`: rrcd writes both itself
   when someone moderates from a chat client, and a reactive read would restart the hub (dropping
   everyone) on every `/kline` or `/mode`. Actions that change them call `restartHub` instead.
